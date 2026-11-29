@@ -100,15 +100,18 @@ class FogSettingsTests(unittest.TestCase):
         window = FogWindow()
         try:
             window.resize(400, 200)
+            window.show()
+            app.processEvents()
             calls = []
             original = window._compose
             window._compose = lambda w, h: calls.append(1) or original(w, h)
             for _ in range(5):
                 window.repaint()                     # scrolling: no rebuild
-            self.assertLessEqual(len(calls), 1)
-            window.set_filter("mono")                # a real change: rebuilt
+            self.assertEqual(len(calls), 0)
+            window.set_filter("mono")                # a real change: rebuilt once
             window.repaint()
-            self.assertEqual(len(calls), 2)
+            window.repaint()
+            self.assertEqual(len(calls), 1)
         finally:
             window.deleteLater()
 
