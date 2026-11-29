@@ -131,7 +131,7 @@ class FogWindow(QWidget):
                     QImage.Format_ARGB32_Premultiplied
                 ).scaled(MASK_SIZE)
 
-        self.update()
+        self._changed()
 
     def has_writing(self):
         return not (_mask_is_empty(self.saved) and _mask_is_empty(self.live))
@@ -154,7 +154,7 @@ class FogWindow(QWidget):
             self.saved.save(path, "PNG")
             self.status_changed.emit("Note saved")
 
-        self.update()
+        self._changed()
 
     def wipe(self):
         """Clear the window (the saved file only changes when you save)."""
@@ -162,7 +162,7 @@ class FogWindow(QWidget):
         self.live = _new_mask()
         self._end_stroke()
         self.status_changed.emit("Wiped clean. Save to keep it empty.")
-        self.update()
+        self._changed()
 
     def apply_settings(self, settings=None):
         """Re-read the fog colour and pen size from Settings."""
@@ -171,7 +171,7 @@ class FogWindow(QWidget):
         self.fog_colour = colour if colour in FOG_STYLES else DEFAULT_FOG
         stroke = settings.get("fog_stroke", DEFAULT_STROKE)
         self.stroke = stroke if stroke in STROKE_WIDTHS else DEFAULT_STROKE
-        self.update()
+        self._changed()
 
     @property
     def stroke_width(self):
@@ -185,7 +185,7 @@ class FogWindow(QWidget):
     def set_filter(self, name):
         if name in FILTERS:
             self.filter = name
-            self.update()
+            self._changed()
 
     # -----------------------------------------------------
     # CAMERA
@@ -234,7 +234,7 @@ class FogWindow(QWidget):
         self._end_stroke()
         self._pen.reset()
         self.camera_state_changed.emit(False)
-        self.update()
+        self._changed()
 
     def wait_for_camera(self, ms=5000):
         """Block until stopped camera threads finish (used when closing)."""
@@ -262,7 +262,7 @@ class FogWindow(QWidget):
             painter.fillRect(self.live.rect(), QColor(0, 0, 0, FADE_ALPHA))
             painter.end()
 
-        self.update()
+        self._changed()
 
     # -----------------------------------------------------
     # WRITING
@@ -373,7 +373,7 @@ class FogWindow(QWidget):
         if mode != "write":
             if self._stroke:
                 self._end_stroke()
-                self.update()
+                self._changed()
             return
 
         if raw != "write":
@@ -397,7 +397,7 @@ class FogWindow(QWidget):
                 return                      # too small a move: wait for more
 
         self._add_point(point)
-        self.update()
+        self._changed()
 
     @Slot(object)
     def _on_landmarks(self, landmarks):
@@ -479,11 +479,29 @@ class FogWindow(QWidget):
         )
         return small.scaled(w, h, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
+    def _changed(self):
+        """Something you can see changed: build the picture again on the
+        next paint. (Repaints for other reasons, like scrolling Home, reuse
+        the last picture: rebuilding it every time made scrolling stutter.)"""
+        self._picture = None
+        self.update()
+
     def paintEvent(self, event):
 
         w, h = self.width(), self.height()
         if w <= 0 or h <= 0:
             return
+
+        picture = getattr(self, "_picture", None)
+        if picture is None or picture.size() != QSize(w, h):
+            picture = self._picture = self._compose(w, h)
+
+        painter = QPainter(self)
+        painter.drawImage(0, 0, picture)
+        painter.end()
+
+    def _compose(self, w, h):
+        """The whole window as one image: scene or camera, fog, writing, hint."""
 
         base = self._base(w, h)
 
@@ -509,7 +527,9 @@ class FogWindow(QWidget):
             p.drawImage(0, 0, mask)
             p.end()
 
-        painter = QPainter(self)
+        picture = QImage(w, h, QImage.Format_ARGB32_Premultiplied)
+        picture.fill(Qt.transparent)
+        painter = QPainter(picture)
         painter.setRenderHint(QPainter.Antialiasing)
 
         clip = QPainterPath()
@@ -529,6 +549,7 @@ class FogWindow(QWidget):
             )
 
         painter.end()
+        return picture
 
     def showEvent(self, event):
         # Pick up changes made in Settings.

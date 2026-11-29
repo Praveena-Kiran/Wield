@@ -88,5 +88,30 @@ class FogSettingsTests(unittest.TestCase):
         finally:
             window.deleteLater()
 
+    @unittest.skipUnless(HAVE_QT, "PySide6 not installed")
+    def test_scrolling_home_reuses_the_picture(self):
+        # Rebuilding the misty window on every repaint made Home's scrolling
+        # flicker; it's only rebuilt when something you can see changed.
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])
+        from frontend.components.fog_window import FogWindow
+
+        window = FogWindow()
+        try:
+            window.resize(400, 200)
+            calls = []
+            original = window._compose
+            window._compose = lambda w, h: calls.append(1) or original(w, h)
+            for _ in range(5):
+                window.repaint()                     # scrolling: no rebuild
+            self.assertLessEqual(len(calls), 1)
+            window.set_filter("mono")                # a real change: rebuilt
+            window.repaint()
+            self.assertEqual(len(calls), 2)
+        finally:
+            window.deleteLater()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,7 @@ backend/startup.py).
 """
 
 APP_NAME = "Wield"
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 
 DATA_FOLDER = "Wield"
 
