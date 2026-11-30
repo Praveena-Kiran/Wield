@@ -122,7 +122,7 @@ class GoToPageTests(unittest.TestCase):
 
     def test_pdf_in_the_browser_keeps_your_clipboard(self):
         inp, keys = self.run_in("msedge.exe", 5, "file:///C:/notes/lecture.pdf#page=2")
-        self.assertEqual(keys, ["ctrl+l", "ctrl+c", "ctrl+v", "enter"])
+        self.assertEqual(keys, ["ctrl+l", "ctrl+c", "ctrl+v", "enter", "f5"])
         self.assertEqual(inp.clipboard, "something you copied")
 
     def test_a_web_page_is_not_a_pdf(self):

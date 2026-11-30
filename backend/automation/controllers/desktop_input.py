@@ -51,6 +51,7 @@ VK = {
 }
 VK.update({chr(c).lower(): c for c in range(ord("A"), ord("Z") + 1)})
 VK.update({str(d): 0x30 + d for d in range(10)})
+VK.update({f"f{n}": 0x6F + n for n in range(1, 13)})   # F1 = 0x70 ... F12 = 0x7B
 
 # Keys that need the "extended" flag to be read correctly.
 EXTENDED = {VK[k] for k in ("win", "left", "up", "right", "down", "pageup", "pagedown",

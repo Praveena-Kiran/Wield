@@ -429,6 +429,7 @@ class BrowseMediaController:
         saved = self.input.clipboard_text()
         try:
             self.input.press(["ctrl", "l"])
+            self.sleep(DIALOG_WAIT)             # let the address bar take focus
             self.input.press(["ctrl", "c"])
             self.sleep(DIALOG_WAIT)
             address = self.input.clipboard_text().strip()
@@ -440,6 +441,9 @@ class BrowseMediaController:
             self.input.press(["ctrl", "v"])
             self.input.press(["enter"])
             self.sleep(DIALOG_WAIT)
+            # Chrome's PDF viewer reads #page= only when the PDF loads, so
+            # load it again (a downloaded PDF reloads in a blink).
+            self.input.press(["f5"])
         finally:
             self.input.set_clipboard_text(saved)
 
