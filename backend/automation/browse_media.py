@@ -437,8 +437,10 @@ class BrowseMediaController:
             if not looks_like_pdf(base):
                 self.input.press(["esc"])
                 raise NotInDocument("This tab isn't a PDF. Open a PDF or a Word document first.")
-            self.input.set_clipboard_text(f"{base}#page={number}")
-            self.input.press(["ctrl", "v"])
+            # Type the new address rather than pasting it: a clipboard write
+            # can land late, and then the old address goes back in.
+            self.input.press(["ctrl", "l"])
+            self.input.type_text(f"{base}#page={number}")
             self.input.press(["enter"])
             self.sleep(DIALOG_WAIT)
             # Chrome's PDF viewer reads #page= only when the PDF loads, so

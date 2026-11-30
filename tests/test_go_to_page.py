@@ -76,6 +76,9 @@ class FakeApi:
     def send_keys(self, codes):
         self.keys.append(list(codes))
 
+    def send_text(self, text):
+        self.keys.append(["text:" + text])
+
 
 class FakeInput(DesktopInput):
     """Keys go to FakeApi; the clipboard is a string."""
@@ -100,7 +103,7 @@ class FakeInput(DesktopInput):
 def typed(keys):
     """[[ctrl, g], [1], [2]] -> readable strings."""
     names = {v: k for k, v in VK.items()}
-    return ["+".join(names[c] for c in combo) for combo in keys]
+    return ["+".join(names.get(c, c) for c in combo) for combo in keys]
 
 
 class GoToPageTests(unittest.TestCase):
@@ -122,7 +125,8 @@ class GoToPageTests(unittest.TestCase):
 
     def test_pdf_in_the_browser_keeps_your_clipboard(self):
         inp, keys = self.run_in("msedge.exe", 5, "file:///C:/notes/lecture.pdf#page=2")
-        self.assertEqual(keys, ["ctrl+l", "ctrl+c", "ctrl+v", "enter", "f5"])
+        self.assertEqual(keys, ["ctrl+l", "ctrl+c", "ctrl+l",
+                                "text:file:///C:/notes/lecture.pdf#page=5", "enter", "f5"])
         self.assertEqual(inp.clipboard, "something you copied")
 
     def test_a_web_page_is_not_a_pdf(self):

@@ -94,6 +94,7 @@ class WinApi:
     INPUT_KEYBOARD = 1
     KEYEVENTF_EXTENDEDKEY = 0x0001
     KEYEVENTF_KEYUP = 0x0002
+    KEYEVENTF_UNICODE = 0x0004
     MOUSEEVENTF_WHEEL = 0x0800
     MOUSEEVENTF_MOVE = 0x0001
     MOUSEEVENTF_ABSOLUTE = 0x8000
@@ -163,6 +164,19 @@ class WinApi:
             return event
 
         self._send([key(c, False) for c in codes] + [key(c, True) for c in reversed(codes)])
+
+    def send_text(self, text):
+        """Type text as characters, whatever the keyboard layout."""
+        events = []
+        for ch in text:
+            for up in (False, True):
+                event = self.INPUT(type=self.INPUT_KEYBOARD)
+                event.ki.wVk = 0
+                event.ki.wScan = ord(ch)
+                event.ki.dwFlags = self.KEYEVENTF_UNICODE | (self.KEYEVENTF_KEYUP if up else 0)
+                events.append(event)
+        if events:
+            self._send(events)
 
     def _wheel_event(self, amount):
         event = self.INPUT(type=self.INPUT_MOUSE)
@@ -264,6 +278,9 @@ class DesktopInput:
     def type_digits(self, number):
         for digit in str(int(number)):
             self.api.send_keys(key_codes([digit]))
+
+    def type_text(self, text):
+        self.api.send_text(str(text))
 
     def clipboard_text(self):
         try:
