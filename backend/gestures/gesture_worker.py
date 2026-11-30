@@ -54,6 +54,9 @@ def _desktop_foreground():
     return DesktopInput().foreground_process
 
 
+READ_MISSES_BEFORE_REOPEN = 20     # about a second of missed frames
+
+
 class GestureWorker(QObject):
 
     gesture_detected = Signal(str, float)
@@ -306,16 +309,47 @@ class GestureWorker(QObject):
 
             return
 
+        self._camera = camera
         try:
-            self._loop(camera)
+            self._loop()
         finally:
-            camera.release()
+            if self._camera is not None:
+                self._camera.release()
 
         self.status_changed.emit(
             "STOPPED"
         )
 
-    def _loop(self, camera):
+    def _read_frame(self):
+        """
+        The next camera frame, riding out hiccups: a webcam on Windows
+        sometimes drops a frame, or another app grabs it for a moment.
+        After a short run of misses, reopen the camera. None means it's
+        really gone.
+        """
+
+        misses = 0
+        reopened = False
+        while not self._stop_requested:
+            success, frame = self._camera.read()
+            if success and frame is not None:
+                return frame
+            misses += 1
+            if misses < READ_MISSES_BEFORE_REOPEN:
+                time.sleep(0.05)
+                continue
+            if reopened:
+                return None
+            # Try opening it again, once.
+            self._camera.release()
+            self._camera = self._open_camera()
+            if self._camera is None:
+                return None
+            reopened = True
+            misses = 0
+        return None
+
+    def _loop(self):
 
         self.status_changed.emit("READY")
 
@@ -328,13 +362,16 @@ class GestureWorker(QObject):
             if not self.mouse_mode:
                 pacer.wait(self.recognizer.last_image_landmarks is not None)
 
-            success, frame = camera.read()
+            frame = self._read_frame()
 
-            if not success:
+            if frame is None:
 
-                self.error.emit(
-                    "Could not read webcam."
-                )
+                if not self._stop_requested:
+                    self.error.emit(
+                        "Wield lost the camera. Check that it's plugged in "
+                        "and that no other app (like Teams or Zoom) is using "
+                        "it, then open the studio again."
+                    )
 
                 break
 
