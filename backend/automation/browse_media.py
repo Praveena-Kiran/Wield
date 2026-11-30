@@ -433,7 +433,7 @@ class BrowseMediaController:
             self.sleep(DIALOG_WAIT)
             address = self.input.clipboard_text().strip()
             base = address.split("#", 1)[0]
-            if not base.split("?", 1)[0].lower().endswith(".pdf"):
+            if not looks_like_pdf(base):
                 self.input.press(["esc"])
                 raise NotInDocument("This tab isn't a PDF. Open a PDF or a Word document first.")
             self.input.set_clipboard_text(f"{base}#page={number}")
@@ -442,6 +442,13 @@ class BrowseMediaController:
             self.sleep(DIALOG_WAIT)
         finally:
             self.input.set_clipboard_text(saved)
+
+
+def looks_like_pdf(address):
+    """A browser address that's a PDF: ends in .pdf, or a /pdf/ link like
+    arxiv.org/pdf/2006.10214."""
+    path = address.split("#", 1)[0].split("?", 1)[0].lower().rstrip("/")
+    return path.endswith(".pdf") or "/pdf/" in path
 
 
 def _short_trigger(trigger):

@@ -147,3 +147,14 @@ class GoToPageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LooksLikePdfTests(unittest.TestCase):
+
+    def test_pdf_addresses(self):
+        from backend.automation.browse_media import looks_like_pdf
+        self.assertTrue(looks_like_pdf("file:///C:/notes/lecture.pdf"))
+        self.assertTrue(looks_like_pdf("https://arxiv.org/pdf/2006.10214"))
+        self.assertTrue(looks_like_pdf("https://arxiv.org/pdf/2006.10214v1?x=1#page=2"))
+        self.assertFalse(looks_like_pdf("https://www.youtube.com/watch?v=abc"))
+        self.assertFalse(looks_like_pdf("https://arxiv.org/abs/2006.10214"))
