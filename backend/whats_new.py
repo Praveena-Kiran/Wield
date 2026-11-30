@@ -12,6 +12,11 @@ from backend.settings.settings_manager import SettingsManager
 SEEN_KEY = "tour_seen_version"
 
 NOTES = {
+    "1.6.0": [
+        "<b>Camera bubble</b>: a small round window that shows what Wield sees, with your hand outlined. The ring turns green when it can see your hand.",
+        "Turn it on in Settings, from the icon by the clock, or say <b>“Hey Wield, show camera”</b> (“hide camera” to close it). Drag it anywhere.",
+        "Great for recording a demo: press Win + Alt + R and your video shows your hand and the screen together. Nothing from the camera is saved.",
+    ],
     "1.5.0": [
         "<b>A smooth hand mouse</b>: point to move, one pinch to click, 👍 / 👎 to scroll.",
         "<b>Less arm movement</b>: wherever your hand starts is the middle of the screen (Settings: how far you move your hand).",

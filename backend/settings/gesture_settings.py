@@ -23,6 +23,7 @@ Stored in the user's settings.json (via SettingsManager):
                         activation gesture wakes Wield, and the gestures
                         follow the app in front
     hands_free_timeout  seconds without gestures before it sleeps again
+    camera_bubble       bool  show a small bubble with what the camera sees
     mouse_reach         "short" | "medium" | "long"  how far you move your
                         hand to cover the screen with the hand mouse
 
@@ -49,6 +50,7 @@ DEFAULTS = {
     "hands_free": False,
     "hands_free_timeout": 30,
     "mouse_reach": "medium",
+    "camera_bubble": False,
 }
 
 HANDS_FREE_TIMEOUTS = [15, 30, 60, 120]
@@ -95,6 +97,7 @@ def load():
     if values["mouse_reach"] not in MOUSE_REACHES:
         values["mouse_reach"] = DEFAULTS["mouse_reach"]
     values["hands_free"] = bool(values["hands_free"])
+    values["camera_bubble"] = bool(values["camera_bubble"])
     try:
         values["hands_free_timeout"] = max(5, int(values["hands_free_timeout"]))
     except (TypeError, ValueError):

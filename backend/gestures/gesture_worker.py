@@ -84,6 +84,10 @@ class GestureWorker(QObject):
     # or "browse") because a different app came to the front.
     studio_changed = Signal(str)
 
+    # The camera bubble: a small picture of what the camera sees (QImage)
+    # and whether a hand is in it. Only while preview_enabled is on.
+    preview = Signal(object, bool)
+
     status_changed = Signal(str)
     error = Signal(str)
 
@@ -164,6 +168,8 @@ class GestureWorker(QObject):
         # click; nothing else runs. Switched from the UI thread through
         # request_mouse(), applied at the next frame.
         self.mouse_mode = False
+        self.preview_enabled = False      # the camera bubble is showing
+        self._last_preview = -1.0
         self._mouse_request = None
         self.hand_mouse = HandMouse()
 
@@ -343,6 +349,9 @@ class GestureWorker(QObject):
 
             now = time.monotonic()
 
+            if self.preview_enabled:
+                self._send_preview(frame, now)
+
             if self.auto:
                 self._check_studio(now)
 
@@ -474,6 +483,19 @@ class GestureWorker(QObject):
         if ops:
             self.mouse_ops.emit(ops)
         self._motions_quiet_until = now + 0.6
+
+    def _send_preview(self, frame, now):
+        """A small picture for the camera bubble, at most PREVIEW_FPS a second."""
+        from backend.gestures.preview import PREVIEW_FPS, preview_image
+        if now - self._last_preview < 1.0 / PREVIEW_FPS:
+            return
+        self._last_preview = now
+        landmarks = self.recognizer.last_image_landmarks
+        try:
+            self.preview.emit(preview_image(frame, landmarks), landmarks is not None)
+        except Exception as e:  # noqa: BLE001 - the bubble is a nicety
+            print(f"⚠ Camera bubble: {e}")
+            self.preview_enabled = False
 
     def _pose(self, gesture, confidence):
         """This frame's pose (built-in or recorded), or None."""

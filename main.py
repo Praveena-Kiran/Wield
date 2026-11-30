@@ -519,6 +519,10 @@ class MainWindow(QMainWindow):
             self.apply_theme
         )
 
+        self.settings_page.camera_bubble_changed.connect(
+            self.set_camera_bubble
+        )
+
         # History opens from Settings, so Back goes there.
         self.activity_page.back_requested.connect(
             lambda: self._on_sidebar("settings")
@@ -1159,6 +1163,10 @@ class MainWindow(QMainWindow):
             self._on_mouse_mode
         )
 
+        # The camera bubble (Settings, the tray menu or "Hey Wield, show camera").
+        self.gesture_worker.preview.connect(self._on_preview)
+        self.gesture_worker.preview_enabled = gesture_settings.load()["camera_bubble"]
+
         if self.gesture_context == "custom":
             self.custom_page.set_gesture_control_running(
                 True,
@@ -1213,6 +1221,11 @@ class MainWindow(QMainWindow):
         # "Hey Wield, help": what can I do here?
         if event.get("action") == "Help":
             self.show_cheat_sheet()
+            return
+
+        # "Hey Wield, show camera / hide camera": the camera bubble.
+        if event.get("action") == "CameraBubble":
+            self.set_camera_bubble(event.get("value") == "on")
             return
 
         # "Hey Wield, open browse and media": Wield to the front, studio open.
@@ -1454,6 +1467,10 @@ class MainWindow(QMainWindow):
         self.gesture_context = None
 
         self.feedback.stopped()
+
+        bubble = getattr(self, "camera_bubble", None)
+        if bubble is not None:
+            bubble.hide()                 # the camera is off
 
         self.home_page.set_running_studio(None)
 
@@ -2496,6 +2513,12 @@ class MainWindow(QMainWindow):
         menu.addAction(help_action)
 
         # What's on right now, and a way to stop it (see _update_tray_status).
+        self.tray_bubble = QAction("Show the camera bubble", self)
+        self.tray_bubble.setCheckable(True)
+        self.tray_bubble.setChecked(gesture_settings.load()["camera_bubble"])
+        self.tray_bubble.toggled.connect(self.set_camera_bubble)
+        menu.addAction(self.tray_bubble)
+
         menu.addSeparator()
         self.tray_status = QAction("", self)
         self.tray_status.setEnabled(False)
@@ -2595,7 +2618,38 @@ class MainWindow(QMainWindow):
         from backend.studios.voice_open import open_studio_events
         taken = [phrase_of(gesture_of(e)) for e in events or [] if is_voice_trigger(gesture_of(e))]
         titles = [s["title"] for s in self.home_page.load_studios() if s.get("title")]
-        return open_studio_events(titles, taken)
+        camera = [
+            {"name": "Show the camera bubble", "gesture": "🎤 show camera", "action": "CameraBubble", "value": "on"},
+            {"name": "Hide the camera bubble", "gesture": "🎤 hide camera", "action": "CameraBubble", "value": "off"},
+        ]
+        return open_studio_events(titles, taken) + [e for e in camera if phrase_of(e["gesture"]) not in taken]
+
+    @Slot(object, bool)
+    def _on_preview(self, image, hand_seen):
+        if self.sender() is not self.gesture_worker:
+            return
+        if getattr(self, "camera_bubble", None) is None:
+            from frontend.components.camera_bubble import CameraBubble
+            self.camera_bubble = CameraBubble()
+        self.camera_bubble.show_frame(image, hand_seen)
+
+    def set_camera_bubble(self, on):
+        """Show or hide the camera bubble (and remember the choice)."""
+        on = bool(on)
+        gesture_settings.save("camera_bubble", on)
+        if self.gesture_worker is not None:
+            self.gesture_worker.preview_enabled = on
+        if not on and getattr(self, "camera_bubble", None) is not None:
+            self.camera_bubble.hide()
+        for widget in (getattr(self.settings_page, "camera_bubble", None),
+                       getattr(self, "tray_bubble", None)):
+            if widget is not None and widget.isChecked() != on:
+                widget.blockSignals(True)
+                widget.setChecked(on)
+                widget.blockSignals(False)
+        if on and self.gesture_worker is None and self.isVisible():
+            from frontend.components.toast import toast
+            toast(self, "The camera bubble shows up when Wield is watching: press Start in a studio.", "info")
 
     def open_from_voice(self, title=None):
         """Bring Wield to the front (from the tray too) and open a studio."""

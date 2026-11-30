@@ -71,6 +71,9 @@ class SettingsPage(StudioPage):
     # A theme was picked: the main window switches to it straight away.
     theme_chosen = Signal(str)
 
+    # The camera bubble switched on / off (the main window does it).
+    camera_bubble_changed = Signal(bool)
+
     # "See history" (the list of what Wield did, which used to have its
     # own place in the sidebar).
     history_requested = Signal()
@@ -246,6 +249,18 @@ class SettingsPage(StudioPage):
             None,
             "So you know it worked without looking at the screen.",
             self.sound_feedback,
+        )
+
+        self.camera_bubble = QCheckBox("Show a small bubble with what the camera sees")
+        self.camera_bubble.setChecked(self.settings["camera_bubble"])
+        self.camera_bubble.toggled.connect(lambda on: self.camera_bubble_changed.emit(bool(on)))
+        self._row(
+            None,
+            "A little round window in the corner, with your hand outlined, while "
+            "Wield is watching. Handy to check it can see you, or to record a "
+            "video of Wield. It's only on your screen, never saved. Drag it "
+            "anywhere, or say \u201cHey Wield, hide camera\u201d.",
+            self.camera_bubble,
         )
 
         self.feedback_overlay = QCheckBox("Show a small message when Wield does something")
