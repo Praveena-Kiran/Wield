@@ -194,6 +194,14 @@ class WinApi:
         event.mi.dwFlags = self.MOUSE_BUTTONS[button][0 if down else 1]
         self._send([event])
 
+    def bring_to_front(self, hwnd):
+        """Show a window and make it the one in front. Windows only lets the
+        app you're using take the front, unless a key was just pressed: an
+        Alt tap (which does nothing on its own) gives Wield that right."""
+        self.send_keys([VK["alt"]])
+        self.user32.ShowWindow(hwnd, 9)              # SW_RESTORE
+        self.user32.SetForegroundWindow(hwnd)
+
     def lock_workstation(self):
         if not self.user32.LockWorkStation():
             raise InputUnavailable("Windows didn't lock the computer.")
@@ -296,6 +304,10 @@ class DesktopInput:
         for _ in range(2 if double else 1):
             self.button(button, True)
             self.button(button, False)
+
+    def bring_to_front(self, hwnd):
+        """Put a window (by its handle) in front, from the background."""
+        self.api.bring_to_front(int(hwnd))
 
     def lock(self):
         """Lock the computer (like Win+L, which apps can't send)."""

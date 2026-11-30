@@ -1215,6 +1215,11 @@ class MainWindow(QMainWindow):
             self.show_cheat_sheet()
             return
 
+        # "Hey Wield, open browse and media": Wield to the front, studio open.
+        if event.get("action") == "OpenStudio":
+            self.open_from_voice(event.get("value"))
+            return
+
         # Hand mouse on / off: the worker moves the pointer itself.
         if event.get("action") == "Mouse":
             worker = self.gesture_worker
@@ -1486,6 +1491,10 @@ class MainWindow(QMainWindow):
         if self.gesture_context == "presentation":
             events = self._with_default_voice_phrases(events)
 
+        # "Hey Wield, open browse and media" works from anywhere, any time
+        # Wield is listening (also in the background).
+        events = list(events or []) + self._open_studio_events(events)
+
         phrases = [
             phrase_of(gesture_of(event))
             for event in events or []
@@ -1741,6 +1750,8 @@ class MainWindow(QMainWindow):
             notes.append(f"{worker.arm_gesture} wakes Wield · “Hey Wield, go to sleep” sends it to sleep")
         if not settings["voice_enabled"]:
             notes.append("Voice commands are off (Settings → Voice commands)")
+        if settings["voice_enabled"]:
+            notes.append("“Hey Wield, open presentation” (or any studio) opens it")
         notes.append("Click it or ✕ to close, or say “Hey Wield, help” again")
 
         self._cheat_sheet.toggle(f"What you can do · {title}", sections, "   ·   ".join(notes))
@@ -2579,6 +2590,22 @@ class MainWindow(QMainWindow):
                 QSystemTrayIcon.MessageIcon.Information,
                 4000,
             )
+
+    def _open_studio_events(self, events):
+        from backend.studios.voice_open import open_studio_events
+        taken = [phrase_of(gesture_of(e)) for e in events or [] if is_voice_trigger(gesture_of(e))]
+        titles = [s["title"] for s in self.home_page.load_studios() if s.get("title")]
+        return open_studio_events(titles, taken)
+
+    def open_from_voice(self, title=None):
+        """Bring Wield to the front (from the tray too) and open a studio."""
+        self.show_from_tray()
+        try:
+            self.desktop_input.bring_to_front(self.winId())
+        except Exception:  # noqa: BLE001 - not Windows: showing it is enough
+            pass
+        if title:
+            self.open_live_workspace(title)
 
     def show_from_tray(self):
 
